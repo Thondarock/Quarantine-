@@ -82,6 +82,31 @@
             </div>
         </main>
         
+        <!-- Defang Section -->
+        <div class="mt-12">
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-2xl font-bold mb-4 text-gray-800">Defang Tool</h2>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Defang Input -->
+                    <div>
+                        <h3 class="text-xl font-semibold mb-4">1. Paste Text to Defang</h3>
+                        <textarea id="defangInput" class="w-full h-48 p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition" placeholder="Paste domains, URLs, or IPs here... e.g., google.com or 8.8.8.8"></textarea>
+                        <button onclick="defangText()" class="mt-4 w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-transform transform hover:scale-105">
+                            Defang Text
+                        </button>
+                    </div>
+                    <!-- Defang Output -->
+                    <div class="relative">
+                        <h3 class="text-xl font-semibold mb-3">2. Defanged Result</h3>
+                        <button onclick="copyToClipboard('defangOutput')" class="copy-btn bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-1 px-3 rounded-md text-sm">
+                            Copy
+                        </button>
+                        <div id="defangOutput" class="output-box bg-gray-50 p-4 rounded-md h-48 overflow-y-auto border border-gray-200 flex items-center justify-center text-gray-500">Your defanged text will appear here.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <footer class="text-center mt-12 text-gray-500 text-sm">
             <p>Created for efficient SOC incident reporting. Hosted on GitHub Pages.</p>
         </footer>
@@ -219,6 +244,8 @@ Pass
             return {
                 subject: subject,
                 senderAddress: getDetail('Sender address'),
+                senderMailFromAddress: getDetail('Sender mail from address'), // Added this
+                returnPath: getDetail('Return path'), // Added this
                 senderIp: getDetail('Sender IP'),
                 timeReceived: getDetail('Time received (UTC +05:30)'),
                 quarantineReason: getDetail('Quarantine reason'),
@@ -244,8 +271,8 @@ Pass
 
             const emailBlocks = rawData.split(/Email \d+/).filter(b => b.trim() !== '');
             if (emailBlocks.length === 0) {
-                document.getElementById('incidentDescription').innerText = "Could not find any emails to parse. Please check the format and ensure it starts with 'Email 1'.";
-                document.getElementById('incidentAnalysis').innerText = "Could not find any emails to parse.";
+                document.getElementById('incidentDescription').innerHTML = "Could not find any emails to parse. Please check the format and ensure it starts with 'Email 1'.";
+                document.getElementById('incidentAnalysis').innerHTML = "Could not find any emails to parse.";
                 return;
             }
             const parsedEmails = emailBlocks.map(parseEmailBlock);
@@ -265,38 +292,77 @@ Pass
 
 
             // Generate Incident Description
-            let description = `Hi Team,\nSOC team has observed "Quarantined Emails"\nUser: ${userName}\nRecipient: ${recipient}\n\n`;
+            let description = `Hi Team,<br>SOC team has observed <b>"Quarantined Emails"</b><br>User: ${userName}<br>Recipient: ${recipient}<br><br>`;
             parsedEmails.forEach((email, index) => {
-                description += `Email ${index + 1}:\n`;
-                description += `Sender address: ${email.senderAddress}\n`;
-                description += `Subject line: ${email.subject}\n`;
-                description += `Time received: ${email.timeReceived}\n\n`;
+                description += `<b>Email ${index + 1}:</b><br>`;
+                description += `Sender address: ${email.senderAddress}<br>`;
+                description += `Subject line: ${email.subject}<br>`;
+                description += `Time received: ${email.timeReceived}<br><br>`;
             });
-            document.getElementById('incidentDescription').innerText = description.trim();
+            document.getElementById('incidentDescription').innerHTML = description.trim().replace(/(<br>)+$/, '');
 
             // Generate Incident Analysis
             let analysis = '';
             parsedEmails.forEach((email, index) => {
-                analysis += `Email ${index + 1}\n`;
-                analysis += `Sender Address: ${email.senderAddress}\n`;
-                analysis += `Sender IP: ${email.senderIp}\n`;
-                analysis += `Subject Line: ${email.subject}\n`;
-                analysis += `Reputation: Domain is safe/Malicious | IP is Safe/Malicious\n`;
-                analysis += `Observation: [Pending Analysis]\n`;
-                analysis += `Quarantine reason: ${email.quarantineReason}\n\n`;
+                analysis += `<b>Email ${index + 1}</b><br>`;
+                analysis += `Subject Line: ${email.subject}<br>`;
+                analysis += `Sender Address: ${email.senderAddress}<br>`;
+                analysis += `Sender Mail from Address: ${email.senderMailFromAddress}<br>`;
+                analysis += `Return Path: ${email.returnPath}<br>`;
+                analysis += `Recipient(s): ${email.recipient}<br>`;
+                analysis += `Time Received: ${email.timeReceived}<br>`;
+                analysis += `Sender IP: ${email.senderIp}<br>`;
+                analysis += `Header Analysis: Checked the header (no spoofing or spoofing )<br>`;
+                analysis += `Reputation: Domain is safe/Malicious | IP is Safe/Malicious<br>`;
+                analysis += `Observation: [Pending Analysis]<br>`;
+                analysis += `Quarantine Reason: ${email.quarantineReason}<br><br>`;
             });
-            document.getElementById('incidentAnalysis').innerText = analysis.trim();
+            document.getElementById('incidentAnalysis').innerHTML = analysis.trim().replace(/(<br>)+$/, '');
         }
 
-        // Function to copy text to clipboard
+        // Function to defang text
+        function defangText() {
+            const inputText = document.getElementById('defangInput').value;
+            const outputElement = document.getElementById('defangOutput');
+            
+            if (!inputText.trim()) {
+                outputElement.innerHTML = 'Please paste data to defang.';
+                return;
+            }
+            
+            // Defang URLs and IPs first
+            let processedText = inputText
+                .replace(/http/gi, 'hxxp')
+                .replace(/\./g, '[.]');
+
+            // Now, bold the "Email X" headers
+            processedText = processedText.replace(/(Email \d+)/gi, '<b>$1</b>');
+
+            // Convert newlines to <br> tags to preserve formatting on copy, just like the other templates
+            processedText = processedText.replace(/\n/g, '<br>');
+            
+            outputElement.innerHTML = processedText;
+            outputElement.classList.remove('justify-center', 'items-center', 'text-gray-500');
+
+        }
+
+        // Function to copy rich text (HTML) to clipboard
         function copyToClipboard(elementId) {
-            const textToCopy = document.getElementById(elementId).innerText;
-            const tempTextArea = document.createElement('textarea');
-            tempTextArea.value = textToCopy;
-            document.body.appendChild(tempTextArea);
-            tempTextArea.select();
-            document.execCommand('copy');
-            document.body.removeChild(tempTextArea);
+            const element = document.getElementById(elementId);
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            
+            try {
+                document.execCommand('copy');
+            } catch (err) {
+                console.error('Failed to copy text: ', err);
+            }
+
+            selection.removeAllRanges();
+
 
             // Visual feedback
             const button = event.target;
@@ -309,5 +375,9 @@ Pass
     </script>
 </body>
 </html>
+
+
+
+
 
 
