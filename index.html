@@ -292,10 +292,11 @@ Pass
 
 
             // Generate Incident Description
-            let description = `Hi Team,<br>SOC team has observed <b>"Quarantined Emails"</b><br>User: ${userName}<br>Recipient: ${recipient}<br><br>`;
+            let description = `Hi Team,<br>SOC team has observed <b>"Quarantined Emails"</b><br>User: ${userName}<br>Recipient: ${recipient.replace(/\./g, '[.]')}<br><br>`;
             parsedEmails.forEach((email, index) => {
                 description += `<b>Email ${index + 1}:</b><br>`;
-                description += `Sender address: ${email.senderAddress}<br>`;
+                // Defang the sender address here
+                description += `Sender address: ${email.senderAddress.replace(/\./g, '[.]')}<br>`;
                 description += `Subject line: ${email.subject}<br>`;
                 description += `Time received: ${email.timeReceived}<br><br>`;
             });
@@ -335,25 +336,42 @@ Pass
                 .replace(/http/gi, 'hxxp')
                 .replace(/\./g, '[.]');
 
-            // Now, bold the "Email X" headers
-            processedText = processedText.replace(/(Email \d+)/gi, '<b>$1</b>');
+            // Now, bold the "Email X" headers -- REMOVED AS REQUESTED
+            // processedText = processedText.replace(/(Email \d+)/gi, '<b>$1</b>');
 
             // Convert newlines to <br> tags to preserve formatting on copy, just like the other templates
             processedText = processedText.replace(/\n/g, '<br>');
             
             outputElement.innerHTML = processedText;
-            outputElement.classList.remove('justify-center', 'items-center', 'text-gray-500');
+            // Remove all alignment classes to ensure text is standard (left-aligned)
+            outputElement.classList.remove('flex', 'items-center', 'justify-center', 'text-gray-500');
 
         }
 
         // Function to copy rich text (HTML) to clipboard
         function copyToClipboard(elementId) {
             const element = document.getElementById(elementId);
-            const range = document.createRange();
-            range.selectNodeContents(element);
-            const selection = window.getSelection();
-            selection.removeAllRanges();
-            selection.addRange(range);
+            
+            // 1. Get the HTML content from the display box
+            let htmlContent = element.innerHTML;
+
+            // 2. Convert the HTML formatting to JIRA's (Markdown) plain-text wiki markup
+            let jiraMarkup = htmlContent
+                .replace(/<b>/g, '**')     // Convert <b> to ** (for Markdown bold)
+                .replace(/<\/b>/g, '**')    // Convert </b> to ** (for Markdown bold)
+                .replace(/<br>/g, '\n');   // Convert <br> to a real newline
+            
+            // 3. Create a temporary textarea to hold this new plain-text string
+            const textarea = document.createElement('textarea');
+            textarea.value = jiraMarkup;
+            
+            // 4. Make it invisible and add it to the page
+            textarea.style.position = 'absolute';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            
+            // 5. Select the text in the textarea and copy it
+            textarea.select();
             
             try {
                 document.execCommand('copy');
@@ -361,7 +379,8 @@ Pass
                 console.error('Failed to copy text: ', err);
             }
 
-            selection.removeAllRanges();
+            // 6. Remove the temporary textarea
+            document.body.removeChild(textarea);
 
 
             // Visual feedback
@@ -375,8 +394,6 @@ Pass
     </script>
 </body>
 </html>
-
-
 
 
 
