@@ -249,6 +249,7 @@ Pass
                 senderIp: getDetail('Sender IP'),
                 timeReceived: getDetail('Time received (UTC +05:30)'),
                 quarantineReason: getDetail('Quarantine reason'),
+                detectionTechnologies: getDetail('Detection technologies'), // NEW: Extract Detection technologies
                 recipient: recipient
             };
         }
@@ -316,7 +317,8 @@ Pass
                 analysis += `Header Analysis: Checked the header (no spoofing or spoofing )<br>`;
                 analysis += `Reputation: Domain is safe/Malicious | IP is Safe/Malicious<br>`;
                 analysis += `Observation: [Pending Analysis]<br>`;
-                analysis += `Quarantine Reason: ${email.quarantineReason}<br><br>`;
+                analysis += `Quarantine Reason: ${email.quarantineReason}<br>`; // Updated line break
+                analysis += `Detection technologies: ${email.detectionTechnologies}<br><br>`; // NEW: Added Detection technologies
             });
             document.getElementById('incidentAnalysis').innerHTML = analysis.trim().replace(/(<br>)+$/, '');
         }
@@ -331,18 +333,28 @@ Pass
                 return;
             }
             
-            // Defang URLs and IPs first
+            // Step 1: Defang URLs and IPs
             let processedText = inputText
                 .replace(/http/gi, 'hxxp')
                 .replace(/\./g, '[.]');
 
-            // Now, bold the "Email X" headers -- REMOVED AS REQUESTED
-            // processedText = processedText.replace(/(Email \d+)/gi, '<b>$1</b>');
+            // --- CRITICAL FIX: Strip existing bolding markers (Markdown ** and HTML <b>) ---
+            // This prevents duplication (e.g., ****Email 1****) when re-applying bolding
+            processedText = processedText.replace(/\*\*/g, ''); // Remove Markdown bolding (**)
+            processedText = processedText.replace(/<\/?b>/gi, ''); // Remove HTML bolding tags (<b>/</b>)
+            // ---------------------------------------------------------------------------------
+            
+            // Step 2: Re-apply bolding (now consistently applied)
+            // Bold "Email X" headers
+            processedText = processedText.replace(/(Email \d+)/gi, '<b>$1</b>');
+            
+            // Bold "Observation:"
+            processedText = processedText.replace(/(Observation:)/gi, '<b>$1</b>');
 
             // Convert newlines to <br> tags to preserve formatting on copy, just like the other templates
             processedText = processedText.replace(/\n/g, '<br>');
             
-            outputElement.innerHTML = processedText;
+            outputElement.innerHTML = processedText.trim().replace(/(<br>)+$/, '');
             // Remove all alignment classes to ensure text is standard (left-aligned)
             outputElement.classList.remove('flex', 'items-center', 'justify-center', 'text-gray-500');
 
@@ -394,7 +406,3 @@ Pass
     </script>
 </body>
 </html>
-
-
-
-
