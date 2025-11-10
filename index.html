@@ -333,25 +333,46 @@ Pass
                 return;
             }
             
-            // Step 1: Defang URLs and IPs
-            let processedText = inputText
-                .replace(/http/gi, 'hxxp')
-                .replace(/\./g, '[.]');
-
-            // --- CRITICAL FIX: Strip existing bolding markers (Markdown ** and HTML <b>) ---
-            // This prevents duplication (e.g., ****Email 1****) when re-applying bolding
-            processedText = processedText.replace(/\*\*/g, ''); // Remove Markdown bolding (**)
+            // 1. --- Cleanup input by removing bolding for consistent defang output ---
+            let processedText = inputText.replace(/\*\*/g, ''); // Remove Markdown bolding (**)
             processedText = processedText.replace(/<\/?b>/gi, ''); // Remove HTML bolding tags (<b>/</b>)
-            // ---------------------------------------------------------------------------------
             
-            // Step 2: Re-apply bolding (now consistently applied)
+            // 2. --- Step 1: Normalize/Undo ALL Full Stops in the input ---
+            // If the input text contains ANY bracketed period ([.] or [[.]]) followed by a space, newline, or end of string,
+            // we revert it to a literal period. This handles previously defanged full stops in text like Observation.
+            processedText = processedText.replace(/(\[+)\.(\]+)([ \n]|$)/g, '.$3');
+
+            // 3. --- Step 2: Protect Existing, LEGITIMATE Defangs (Domain/IP Separators) ---
+            // Find any remaining bracketed periods (e.g., [.] or [[.]]). These are legitimate separators.
+            processedText = processedText.replace(/(\[+)\.(\]+)/g, '###TEMP_DOT_MARKER###');
+
+
+            // 4. --- Step 3: Apply URL and Global Defanging to remaining literal periods ---
+            
+            // A. URL protocol defanging
+            processedText = processedText.replace(/http/gi, 'hxxp');
+
+            // B. Defang ALL literal periods to [.]
+            processedText = processedText.replace(/\./g, '[.]');
+
+            // 5. --- Step 4: RESTORE NEW FULL STOPS ---
+            // Convert newly created [.] that look like sentence endings back to '.', leaving the space/newline/EOF ($) intact.
+            // This is the CRUCIAL step to ensure clear Observation text.
+            processedText = processedText.replace(/\[\.\]([ \n]|$)/g, '.$1');
+
+            // 6. --- Step 5: Restore Protected Defangs (Separators) ---
+            // Restore the protected markers back to the standard [.] format.
+            processedText = processedText.replace(/###TEMP_DOT_MARKER###/g, '[.]');
+            
+            // 7. --- Apply required bolding and formatting for display ---
+            
             // Bold "Email X" headers
             processedText = processedText.replace(/(Email \d+)/gi, '<b>$1</b>');
             
             // Bold "Observation:"
             processedText = processedText.replace(/(Observation:)/gi, '<b>$1</b>');
 
-            // Convert newlines to <br> tags to preserve formatting on copy, just like the other templates
+            // Convert newlines to <br> tags to preserve formatting
             processedText = processedText.replace(/\n/g, '<br>');
             
             outputElement.innerHTML = processedText.trim().replace(/(<br>)+$/, '');
